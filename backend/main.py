@@ -140,6 +140,8 @@ async def startup_database() -> None:
 AI_BASE_URL = os.getenv("AI_BASE_URL", "").strip().rstrip("/")
 AI_MODEL = os.getenv("AI_MODEL", "").strip()
 AI_API_KEY = os.getenv("AI_API_KEY", "").strip()
+# Select "responses" or "chat_completions" for OpenAI-compatible providers.
+AI_API_FORMAT = os.getenv("AI_API_FORMAT", "responses").strip().lower()
 # Ollama is opt-in: set OLLAMA_BASE_URL locally to avoid pointing Render at localhost.
 OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "").strip().rstrip("/")
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen2.5:3b").strip()
@@ -255,9 +257,37 @@ def ai_model_reply(message: str, history: list[dict[str, Any]]):
     if AI_API_KEY:
         headers["Authorization"] = "Bearer " + AI_API_KEY
 
-    request = Request(AI_BASE_URL + "/responses", data=payload, headers=headers, method="POST")
+    if AI_API_FORMAT == "chat_completions":
+        payload = json.dumps({
+            "model": AI_MODEL,
+            "messages": input_items + [{"role": "system", "content": (
+                "You are Bendigo AI, a strong general-purpose assistant for reasoning, writing, research, mathematics, "
+                "science, coding, debugging, planning, and learning. Answer directly and clearly. For difficult tasks, "
+                "organize steps, explain examples, and state uncertainty. For code, provide complete runnable examples "
+                "when practical. Never claim you tested code unless you did. Keep responses safe and privacy-respecting."
+            )}],
+        }).encode("utf-8")
+        endpoint = AI_BASE_URL + "/chat/completions"
+    elif AI_API_FORMAT == "responses":
+        endpoint = AI_BASE_URL + "/responses"
+    else:
+        raise RuntimeError("AI_API_FORMAT must be 'responses' or 'chat_completions'.")
+
+    request = Request(endpoint, data=payload, headers=headers, method="POST")
     with urlopen(request, timeout=90) as response:
         data = json.loads(response.read().decode("utf-8"))
+
+    if AI_API_FORMAT == "chat_completions":
+        choice = (data.get("choices") or [{}])[0]
+        content = choice.get("message", {}).get("content")
+        if isinstance(content, str) and content.strip():
+            return content.strip()
+        if isinstance(content, list):
+            text_parts = [item.get("text", "") for item in content if isinstance(item, dict) and item.get("type") in {"text", "output_text"}]
+            joined = "\\n".join(part for part in text_parts if part).strip()
+            if joined:
+                return joined
+        raise RuntimeError("The AI model returned no text.")
 
     output_text = data.get("output_text")
     if output_text:
@@ -714,7 +744,7 @@ async def ai_status():
         "configured": ai_configured(),
         "connectionStatus": connection_status,
         "ollama": ollama_status,
-        "provider": "ollama" if ollama_configured() else ("responses-api-compatible" if ai_gateway_configured() else None),
+        "provider": "ollama" if ollama_configured() else (("openai-compatible-" + AI_API_FORMAT) if ai_gateway_configured() else None),
         "model": OLLAMA_MODEL if ollama_configured() else (AI_MODEL or None),
         "baseUrlConfigured": bool(OLLAMA_BASE_URL or AI_BASE_URL),
         "credentialConfigured": bool(AI_API_KEY),
