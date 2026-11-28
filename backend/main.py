@@ -19,7 +19,7 @@ import psycopg
 
 
 
-APP_VERSION = "1.2.1"
+APP_VERSION = "1.2.2"
 GITHUB_REPO = "benedictofori-lgtm/Bendigo-website"
 GITHUB_TOKEN = os.getenv("GITHUB_TOKEN", "").strip()
 
@@ -260,12 +260,12 @@ def ai_model_reply(message: str, history: list[dict[str, Any]]):
     if AI_API_FORMAT == "chat_completions":
         payload = json.dumps({
             "model": AI_MODEL,
-            "messages": input_items + [{"role": "system", "content": (
+            "messages": [{"role": "system", "content": (
                 "You are Bendigo AI, a strong general-purpose assistant for reasoning, writing, research, mathematics, "
                 "science, coding, debugging, planning, and learning. Answer directly and clearly. For difficult tasks, "
                 "organize steps, explain examples, and state uncertainty. For code, provide complete runnable examples "
                 "when practical. Never claim you tested code unless you did. Keep responses safe and privacy-respecting."
-            )}],
+            )}] + input_items,
         }).encode("utf-8")
         endpoint = AI_BASE_URL + "/chat/completions"
     elif AI_API_FORMAT == "responses":
@@ -745,6 +745,7 @@ async def ai_status():
         "connectionStatus": connection_status,
         "ollama": ollama_status,
         "provider": "ollama" if ollama_configured() else (("openai-compatible-" + AI_API_FORMAT) if ai_gateway_configured() else None),
+        "apiFormat": AI_API_FORMAT if ai_gateway_configured() else None,
         "model": OLLAMA_MODEL if ollama_configured() else (AI_MODEL or None),
         "baseUrlConfigured": bool(OLLAMA_BASE_URL or AI_BASE_URL),
         "credentialConfigured": bool(AI_API_KEY),
