@@ -149,7 +149,7 @@ async function searchEducationalImages(query, limit = 4) {
     title: String(page.title || "Educational image").replace(/^File:/, ""),
     url: page.imageinfo?.[0]?.thumburl || page.imageinfo?.[0]?.url,
     source: page.imageinfo?.[0]?.descriptionurl || ("https://commons.wikimedia.org/wiki/" + encodeURIComponent(page.title || ""))
-  })).filter(item => item.url && /^https?:\\/\\//i.test(item.url));
+  })).filter(item => item.url && /^https?:\/\//i.test(item.url));
 }
 
 function addEducationalImages(query, images) {
@@ -187,7 +187,7 @@ function addEducationalImages(query, images) {
 function getEducationalImageQuery(message) {
   const text = String(message || "").trim();
   if (!text) return null;
-  const explicit = text.match(/\\b(?:picture|pictures|image|images|diagram|draw|show me)\\s+(?:of|for|about)?\\s*(?:a|an|the)?\\s*(.+)$/i);
+  const explicit = text.match(/\b(?:picture|pictures|image|images|diagram|draw|show me)\\s+(?:of|for|about)?\\s*(?:a|an|the)?\\s*(.+)$/i);
   if (explicit) return explicit[1].replace(/[?.!]+$/, "").trim();
   const definition = text.match(/^what is (?:a|an|the)?\\s*(.+?)(?:\\s+in (?:science|biology|geography|physics))?\\??$/i);
   if (definition) return definition[1].trim() + " educational diagram";
@@ -631,8 +631,8 @@ newProjectButton?.addEventListener("click", () => {
 function runCode() {
   if (!codePreview || !htmlCode || !cssCode || !jsCode) return;
   const html = htmlCode.value;
-  const css = cssCode.value.replace(/<\/style>/gi, "<\\\\/style>");
-  const js = jsCode.value.replace(/<\/script>/gi, "<\\\\/script>");
+  const css = cssCode.value.replace(/<\/style>/gi, "<\\\/style>");
+  const js = jsCode.value.replace(/<\/script>/gi, "<\\\/script>");
   codePreview.srcdoc = `<!doctype html><html><head><meta charset="UTF-8"><style>html,body{background:#000;color:#fff;margin:0;min-height:100%;} ${css}</style></head><body>${html}<script>${js}<\/script></body></html>`;
 }
 
@@ -872,7 +872,7 @@ function downloadProjectHtml() {
   const css = cssCode?.value || "";
   const js = jsCode?.value || "";
   const documentText = '<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>' +
-    css + '</style></head><body>' + html + '<script>' + js.replace(/<\/script>/gi, "<\\\\/script>") +
+    css + '</style></head><body>' + html + '<script>' + js.replace(/<\/script>/gi, "<\\\/script>") +
     '<\/script></body></html>';
   downloadFile("bendigo-project.html", documentText, "text/html");
 }
@@ -1049,7 +1049,7 @@ $("githubCommitButton")?.addEventListener("click", async () => {
       branch,
       message: message.trim(),
       files: {
-        "bendigo-workspace/index.html": "<!doctype html><html><head><meta charset=\"UTF-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>" + (cssCode?.value || "") + "</style></head><body>" + (htmlCode?.value || "") + "<script>" + (jsCode?.value || "").replace(/<\/script>/gi, "<\\\\/script>") + "<\/script></body></html>",
+        "bendigo-workspace/index.html": "<!doctype html><html><head><meta charset=\"UTF-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>" + (cssCode?.value || "") + "</style></head><body>" + (htmlCode?.value || "") + "<script>" + (jsCode?.value || "").replace(/<\/script>/gi, "<\\\/script>") + "<\/script></body></html>",
         "bendigo-workspace/style.css": cssCode?.value || "",
         "bendigo-workspace/script.js": jsCode?.value || ""
       }
