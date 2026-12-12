@@ -1129,3 +1129,14 @@ header h1{font-size:21px;letter-spacing:-.6px}
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}
 }
+
+
+/* Make the new Bendigo AI background more visible while keeping text readable */
+body::after{background:linear-gradient(135deg,rgba(1,8,24,.16),rgba(5,14,43,.12))}
+.app{background:rgba(3,12,31,.56);backdrop-filter:blur(10px)}
+.sidebar{background:rgba(3,12,30,.82)}
+.workspace-hero{background-color:rgba(4,20,48,.48)}
+.workspace-stats .stat-card,.stat-card{background-color:rgba(4,19,45,.68)}
+@media(prefers-reduced-transparency:reduce){
+  .app{background:rgba(3,12,31,.88)}
+}
