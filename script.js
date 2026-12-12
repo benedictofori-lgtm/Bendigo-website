@@ -313,15 +313,27 @@ async function enableLocalAI() {
   const button = $("enableLocalAIButton");
   const status = $("localAIStatus");
   if (!button || !status || localAIInitializing || localAIEngine) return;
-  if (!("gpu" in navigator)) {
-    status.textContent = "This browser does not expose WebGPU. Try a recent Chrome or Edge browser on a compatible device.";
+
+  if (!navigator.gpu) {
+    status.textContent = "WebGPU is unavailable in this browser. Update Chrome, enable graphics acceleration, and check chrome://gpu.";
     return;
   }
+
   localAIInitializing = true;
   button.disabled = true;
-  button.textContent = "Loading local AI…";
-  status.textContent = "Preparing the model. The first download may be around 1–2 GB and can take time.";
+  button.textContent = "Checking device…";
+  status.textContent = "Checking whether this computer can run the free on-device model…";
+
   try {
+    // Check for a usable graphics adapter before downloading model files.
+    const adapter = await navigator.gpu.requestAdapter();
+    if (!adapter) {
+      throw new Error("Chrome cannot access a compatible graphics adapter. Check chrome://gpu and update your graphics driver.");
+    }
+
+    button.textContent = "Loading local AI…";
+    status.textContent = "Graphics support detected. Preparing the model; keep this tab open while files download.";
+
     // Import only after the user opts in so normal page loading stays lightweight.
     const webllm = await import("https://esm.run/@mlc-ai/web-llm");
     localAIEngine = await webllm.CreateMLCEngine("Qwen2.5-1.5B-Instruct-q4f16_1-MLC", {
@@ -332,13 +344,15 @@ async function enableLocalAI() {
           : "Preparing local model: " + percent + "% — " + (progress?.text || "Please keep this tab open.");
       }
     });
+
     button.textContent = "On-device AI enabled";
     status.textContent = "Local model ready. Chat messages will use this browser model until the page is reloaded.";
   } catch (error) {
     localAIEngine = null;
     button.disabled = false;
     button.textContent = "Try enabling on-device AI again";
-    status.textContent = "Could not start the local model. Check WebGPU support, available memory, and your connection, then try again.";
+    const reason = error?.message ? String(error.message).slice(0, 220) : "Unknown startup error";
+    status.textContent = "Local AI could not start: " + reason + " Check available memory, graphics support, and your connection.";
     console.error("Bendigo on-device AI initialization failed:", error);
   } finally {
     localAIInitializing = false;
