@@ -172,6 +172,33 @@
     </div>
   </div>
 </section>
+
+<section id="aiSettingsPanel" class="ai-settings-panel" hidden aria-label="AI and API settings">
+  <div class="ai-settings-backdrop" data-ai-settings-close></div>
+  <div class="ai-settings-dialog" role="dialog" aria-modal="true" aria-labelledby="aiSettingsTitle">
+    <div class="ai-settings-header">
+      <div><span class="workspace-kicker">BENDIGO AI CONFIGURATION</span><h2 id="aiSettingsTitle">AI & API Settings</h2><p>Use free on-device AI now, with optional server-side API support later.</p></div>
+      <button id="aiSettingsClose" type="button" aria-label="Close settings">×</button>
+    </div>
+    <div class="ai-settings-grid">
+      <article class="ai-settings-card">
+        <span class="ai-settings-label">FREE OPTION</span><h3>On-device AI</h3>
+        <p>Runs in this browser on a compatible device. No provider API key or paid API usage is required.</p>
+        <button id="aiSettingsEnableLocal" type="button">Enable free browser AI</button>
+        <small id="aiSettingsLocalStatus">Model downloads to this browser when enabled.</small>
+      </article>
+      <article class="ai-settings-card">
+        <span class="ai-settings-label">OPTIONAL PROVIDER</span><h3>Server API connection</h3>
+        <p id="apiConnectionStatus">Checking whether a server-side model is configured…</p>
+        <div class="ai-settings-facts"><span>Model: <strong id="apiModelName">Checking…</strong></span><span>API key: <strong id="apiKeyStatus">Checking…</strong></span><span>Browser exposure: <strong>Protected</strong></span></div>
+        <button id="refreshAIStatus" type="button" class="ai-settings-secondary">Refresh connection status</button>
+      </article>
+    </div>
+    <div class="ai-security-note"><strong>🔒 Your API key stays private</strong><p>Do not paste a secret key into this public website or GitHub. If a parent or guardian later approves a provider and its billing terms, the key must be added only as a private environment variable in the Render service settings. This project will not enable paid billing or create charges.</p></div>
+    <div class="ai-settings-footer"><a href="https://dashboard.render.com/web/srv-db369gnlk1mc739ip430" target="_blank" rel="noopener noreferrer">Open private Render environment settings ↗</a><button id="aiSettingsDone" type="button">Done</button></div>
+  </div>
+</section>
+
 <script src="script.js?v=277bc9a"></script>
 </body>
 </html>
