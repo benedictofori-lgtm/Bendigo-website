@@ -336,17 +336,32 @@ async function enableLocalAI() {
 
     // Import only after the user opts in so normal page loading stays lightweight.
     const webllm = await import("https://esm.run/@mlc-ai/web-llm");
-    localAIEngine = await webllm.CreateMLCEngine("Qwen2.5-1.5B-Instruct-q4f16_1-MLC", {
-      initProgressCallback: (progress) => {
-        const percent = Number.isFinite(progress?.progress) ? Math.round(progress.progress * 100) : null;
-        status.textContent = percent === null
-          ? (progress?.text || "Downloading and preparing the local model…")
-          : "Preparing local model: " + percent + "% — " + (progress?.text || "Please keep this tab open.");
-      }
-    });
+    const reportProgress = (progress) => {
+      const percent = Number.isFinite(progress?.progress) ? Math.round(progress.progress * 100) : null;
+      status.textContent = percent === null
+        ? (progress?.text || "Downloading and preparing the local model…")
+        : "Preparing local model: " + percent + "% — " + (progress?.text || "Please keep this tab open.");
+    };
+
+    try {
+      // Try the stronger model first.
+      localAIEngine = await webllm.CreateMLCEngine("Qwen2.5-1.5B-Instruct-q4f16_1-MLC", {
+        initProgressCallback: reportProgress
+      });
+    } catch (primaryError) {
+      console.warn("Bendigo 1.5B local model failed; trying smaller compatibility model.", primaryError);
+      status.textContent = "The larger model could not start. Trying a smaller free model designed for lower-resource devices…";
+      // The q4f32 build avoids relying on 16-bit shader arithmetic and uses less memory.
+      localAIEngine = await webllm.CreateMLCEngine("Qwen2.5-0.5B-Instruct-q4f32_1-MLC", {
+        initProgressCallback: reportProgress
+      });
+      status.textContent = "Smaller local model ready. Chat messages will use this browser model until the page is reloaded.";
+    }
 
     button.textContent = "On-device AI enabled";
-    status.textContent = "Local model ready. Chat messages will use this browser model until the page is reloaded.";
+    if (!status.textContent.includes("Smaller local model ready")) {
+      status.textContent = "Local model ready. Chat messages will use this browser model until the page is reloaded.";
+    }
   } catch (error) {
     localAIEngine = null;
     button.disabled = false;
