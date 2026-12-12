@@ -343,25 +343,15 @@ async function enableLocalAI() {
         : "Preparing local model: " + percent + "% — " + (progress?.text || "Please keep this tab open.");
     };
 
-    try {
-      // Try the stronger model first.
-      localAIEngine = await webllm.CreateMLCEngine("Qwen2.5-1.5B-Instruct-q4f16_1-MLC", {
-        initProgressCallback: reportProgress
-      });
-    } catch (primaryError) {
-      console.warn("Bendigo 1.5B local model failed; trying smaller compatibility model.", primaryError);
-      status.textContent = "The larger model could not start. Trying a smaller free model designed for lower-resource devices…";
-      // The q4f32 build avoids relying on 16-bit shader arithmetic and uses less memory.
-      localAIEngine = await webllm.CreateMLCEngine("Qwen2.5-0.5B-Instruct-q4f32_1-MLC", {
-        initProgressCallback: reportProgress
-      });
-      status.textContent = "Smaller local model ready. Chat messages will use this browser model until the page is reloaded.";
-    }
+    // Start with a smaller q4f32 model for better compatibility with older GPUs.
+    // This avoids repeatedly compiling the larger model that failed on this device.
+    status.textContent = "Starting the smaller compatibility model…";
+    localAIEngine = await webllm.CreateMLCEngine("Qwen2.5-0.5B-Instruct-q4f32_1-MLC", {
+      initProgressCallback: reportProgress
+    });
 
     button.textContent = "On-device AI enabled";
-    if (!status.textContent.includes("Smaller local model ready")) {
-      status.textContent = "Local model ready. Chat messages will use this browser model until the page is reloaded.";
-    }
+    status.textContent = "Smaller local model ready. Chat messages will use this browser model until the page is reloaded.";
   } catch (error) {
     localAIEngine = null;
     button.disabled = false;
