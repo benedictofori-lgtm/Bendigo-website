@@ -1198,3 +1198,30 @@ body::after{background:linear-gradient(135deg,rgba(1,8,24,.16),rgba(5,14,43,.12)
  .workspace-hero h2{font-size:clamp(27px,8vw,34px)}
  .workspace-actions{flex-wrap:wrap}
 }
+
+
+/* Secure AI & API settings panel */
+.ai-settings-panel[hidden]{display:none!important}
+.ai-settings-panel{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:20px}
+.ai-settings-backdrop{position:absolute;inset:0;background:rgba(0,5,18,.78);backdrop-filter:blur(9px)}
+.ai-settings-dialog{position:relative;width:min(760px,100%);max-height:min(88vh,780px);overflow:auto;padding:26px;border:1px solid rgba(54,193,255,.55);border-radius:22px;background:linear-gradient(145deg,#071a3b,#071128 72%);box-shadow:0 24px 90px rgba(0,0,0,.55),0 0 34px rgba(0,147,255,.18);color:#f2f8ff}
+.ai-settings-header{display:flex;justify-content:space-between;gap:20px;align-items:flex-start;margin-bottom:20px}
+.ai-settings-header h2{font-size:27px;margin:8px 0}
+.ai-settings-header p,.ai-settings-card p,.ai-security-note p{color:#b9cce5;line-height:1.6}
+.ai-settings-header>button{width:38px;height:38px;border-radius:11px;border:1px solid rgba(100,180,255,.35);background:rgba(20,57,103,.7);color:white;font-size:24px;cursor:pointer}
+.ai-settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.ai-settings-card{padding:19px;border:1px solid rgba(56,165,255,.35);border-radius:16px;background:rgba(3,22,53,.76)}
+.ai-settings-label{font-size:10px;letter-spacing:1.4px;font-weight:900;color:#48ddff}
+.ai-settings-card h3{margin:9px 0;font-size:19px}
+.ai-settings-card p{font-size:13px;min-height:80px}
+.ai-settings-card button,.ai-settings-footer button{border:0;border-radius:10px;padding:11px 14px;background:linear-gradient(110deg,#078fff,#5548ef);color:#fff;font-weight:800;cursor:pointer}
+.ai-settings-card .ai-settings-secondary{background:rgba(13,52,94,.9);border:1px solid rgba(67,174,255,.38)}
+.ai-settings-card small{display:block;margin-top:10px;color:#9eb9d9;line-height:1.5}
+.ai-settings-facts{display:grid;gap:8px;margin:14px 0;color:#b9cce5;font-size:13px}
+.ai-settings-facts strong{color:#f4faff}
+.ai-security-note{margin-top:15px;padding:16px;border:1px solid rgba(42,207,183,.32);border-radius:14px;background:rgba(0,95,91,.13)}
+.ai-security-note strong{color:#76f2d8}
+.ai-security-note p{font-size:13px;margin:7px 0 0}
+.ai-settings-footer{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-top:19px}
+.ai-settings-footer a{color:#77dfff;font-size:13px;text-decoration:none}
+@media(max-width:600px){.ai-settings-grid{grid-template-columns:1fr}.ai-settings-card p{min-height:0}.ai-settings-footer{align-items:flex-start;flex-direction:column}.ai-settings-dialog{padding:19px}}
