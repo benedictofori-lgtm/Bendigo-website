@@ -129,6 +129,71 @@ function addSearchResults(query, results, metadata = {}) {
   chat.scrollTop = chat.scrollHeight;
 }
 
+async function searchEducationalImages(query, limit = 4) {
+  const params = new URLSearchParams({
+    action: "query",
+    generator: "search",
+    gsrsearch: "filetype:bitmap " + query,
+    gsrnamespace: "6",
+    gsrlimit: String(limit),
+    prop: "imageinfo",
+    iiprop: "url",
+    iiurlwidth: "720",
+    format: "json",
+    origin: "*"
+  });
+  const response = await fetch("https://commons.wikimedia.org/w/api.php?" + params.toString());
+  if (!response.ok) throw new Error("Image search is temporarily unavailable.");
+  const data = await response.json();
+  return Object.values(data.query?.pages || {}).map(page => ({
+    title: String(page.title || "Educational image").replace(/^File:/, ""),
+    url: page.imageinfo?.[0]?.thumburl || page.imageinfo?.[0]?.url,
+    source: page.imageinfo?.[0]?.descriptionurl || ("https://commons.wikimedia.org/wiki/" + encodeURIComponent(page.title || ""))
+  })).filter(item => item.url && /^https?:\\/\\//i.test(item.url));
+}
+
+function addEducationalImages(query, images) {
+  if (!chat || !images.length) return;
+  const wrap = document.createElement("div");
+  wrap.className = "message ai educational-image-results";
+  const heading = document.createElement("strong");
+  heading.textContent = "Pictures for: " + query;
+  wrap.appendChild(heading);
+  const grid = document.createElement("div");
+  grid.className = "educational-image-grid";
+  images.forEach(item => {
+    const link = document.createElement("a");
+    link.href = item.source;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.className = "educational-image-card";
+    const image = document.createElement("img");
+    image.src = item.url;
+    image.alt = item.title;
+    image.loading = "lazy";
+    const caption = document.createElement("span");
+    caption.textContent = item.title;
+    link.append(image, caption);
+    grid.appendChild(link);
+  });
+  wrap.appendChild(grid);
+  const note = document.createElement("small");
+  note.textContent = "Images from Wikimedia Commons. Open an image to view its source and licensing details.";
+  wrap.appendChild(note);
+  chat.appendChild(wrap);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function getEducationalImageQuery(message) {
+  const text = String(message || "").trim();
+  if (!text) return null;
+  const explicit = text.match(/\\b(?:picture|pictures|image|images|diagram|draw|show me)\\s+(?:of|for|about)?\\s*(?:a|an|the)?\\s*(.+)$/i);
+  if (explicit) return explicit[1].replace(/[?.!]+$/, "").trim();
+  const definition = text.match(/^what is (?:a|an|the)?\\s*(.+?)(?:\\s+in (?:science|biology|geography|physics))?\\??$/i);
+  if (definition) return definition[1].trim() + " educational diagram";
+  return null;
+}
+
 async function requestChatReply(message, history) {
   const payload = {message, sessionId, history};
 
@@ -268,6 +333,15 @@ async function sendMessage(message = input?.value.trim()) {
       .filter(item => item.content);
 
     await requestChatReply(message, history);
+    const imageQuery = getEducationalImageQuery(message);
+    if (imageQuery) {
+      try {
+        const images = await searchEducationalImages(imageQuery + " educational diagram");
+        if (images.length) addEducationalImages(imageQuery, images);
+      } catch (imageError) {
+        console.warn("Bendigo educational image search:", imageError);
+      }
+    }
   } catch (error) {
     addMessage("⚠️ " + (error?.message || "An unexpected error occurred.") + (localAIEngine ? " The on-device model encountered a problem. Try reloading the page and enabling it again." : " Check your Bendigo AI backend connection and try again."), "ai");
   } finally {
