@@ -1322,3 +1322,44 @@ document.querySelectorAll("[data-more-target]").forEach(button=>{
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden)close()});
   applySavedToPage();
 })();
+
+
+// Secure AI settings: the browser can inspect configuration status, but never accepts or stores secrets.
+async function refreshAISettingsStatus() {
+  const connection = $("apiConnectionStatus");
+  const model = $("apiModelName");
+  const key = $("apiKeyStatus");
+  if (connection) connection.textContent = "Checking server configuration…";
+  try {
+    const response = await fetch(apiUrl("/api/ai/status"), {cache:"no-store"});
+    if (!response.ok) throw new Error("Status request failed");
+    const data = await response.json();
+    if (connection) connection.textContent = data.configured
+      ? (data.connectionStatus === "ready" ? "A model endpoint is reachable. Send a test message to confirm generation." : "A model is configured, but a successful live response is not yet confirmed.")
+      : "No server-side AI model is configured. Free on-device AI remains available.";
+    if (model) model.textContent = data.model || "Not configured";
+    if (key) key.textContent = data.credentialConfigured ? "Present on server" : "Not set";
+  } catch (error) {
+    if (connection) connection.textContent = "Could not reach the backend. Check the Render service.";
+    if (model) model.textContent = "Unavailable";
+    if (key) key.textContent = "Unknown";
+  }
+}
+function closeAISettings() {
+  const panel = $("aiSettingsPanel");
+  if (panel) panel.hidden = true;
+}
+function openAISettings() {
+  const panel = $("aiSettingsPanel");
+  if (panel) panel.hidden = false;
+  refreshAISettingsStatus();
+}
+$("aiSettingsButton")?.addEventListener("click", openAISettings);
+$("aiSettingsClose")?.addEventListener("click", closeAISettings);
+$("aiSettingsDone")?.addEventListener("click", closeAISettings);
+$("aiSettingsPanel")?.querySelector("[data-ai-settings-close]")?.addEventListener("click", closeAISettings);
+$("refreshAIStatus")?.addEventListener("click", refreshAISettingsStatus);
+$("aiSettingsEnableLocal")?.addEventListener("click", () => {
+  closeAISettings();
+  enableLocalAI();
+});
