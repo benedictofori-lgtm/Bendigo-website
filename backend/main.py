@@ -525,6 +525,17 @@ def make_reply(message: str) -> str:
             "live web research, and complex code generation, a connected language model is still needed."
         )
 
+    if "photosynthesis" in compact:
+        return (
+            "Photosynthesis is the process plants use to make their own food. "
+            "The leaves take in carbon dioxide from the air, and the roots absorb water from the soil. "
+            "Chlorophyll, the green pigment in leaves, captures energy from sunlight. "
+            "Using this energy, the plant makes glucose (a type of sugar) and releases oxygen into the air.\\n\\n"
+            "In simple form: carbon dioxide + water + light energy -> glucose + oxygen.\\n\\n"
+            "Photosynthesis is important because it provides food for plants and releases much of the oxygen "
+            "that living things need. This is a built-in educational explanation, not a response from a connected AI model."
+        )
+
     if "variable" in compact and ("python" in compact or "program" in compact or "what is" in compact or "explain" in compact):
         return (
             "A variable is a name that refers to a value, so you can reuse that value in your program.\n\n"
