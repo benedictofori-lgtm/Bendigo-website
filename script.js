@@ -50,14 +50,14 @@ function setThinking(value) {
   if (sendButton) sendButton.disabled = value;
 }
 
-function updateAIChatStatus(modelUsed, notice) {
+function updateAIChatStatus(modelUsed, notice, modelName) {
   const ai = $("statAI");
   const aiSub = $("statAISub");
   if (typeof modelUsed !== "boolean") return;
   if (ai) ai.textContent = modelUsed ? "GENERATED" : "FALLBACK";
   if (aiSub) {
     aiSub.textContent = modelUsed
-      ? "Latest chat received a response from the connected model"
+      ? "Latest chat received a response from " + (modelName || "the connected model")
       : (notice || "Latest chat used the built-in fallback; no model answer was generated");
   }
 }
@@ -269,7 +269,7 @@ async function requestChatReply(message, history) {
       }
 
       if (completion) {
-        updateAIChatStatus(completion.modelUsed, completion.notice);
+        updateAIChatStatus(completion.modelUsed, completion.notice, completion.model);
         if (completion.notice) {
           // Keep model/fallback status separate from the answer.
           addMessage(completion.notice, "notice");
@@ -291,7 +291,7 @@ async function requestChatReply(message, history) {
   const data = await response.json().catch(() => ({}));
   if (!response.ok || data.success === false) throw new Error(data.error || "Bendigo AI could not respond.");
   addMessage(data.reply || "Bendigo AI returned an empty response.", "ai");
-  updateAIChatStatus(data.modelUsed, data.notice);
+  updateAIChatStatus(data.modelUsed, data.notice, data.model);
   if (data.notice) addMessage(data.notice, "notice");
 }
 
