@@ -257,8 +257,7 @@ def ai_model_reply(message: str, history: list[dict[str, Any]]):
     if AI_API_KEY:
         headers["Authorization"] = "Bearer " + AI_API_KEY
 
-    if AI_API_FORMAT == "chat_completions":
-        payload = json.dumps({
+    if AI_API_FORMAT == "chat_completions":        payload = json.dumps({
             "model": AI_MODEL,
             "messages": [{"role": "system", "content": (
                 "You are Bendigo AI, a strong general-purpose assistant for reasoning, writing, research, mathematics, "
@@ -497,9 +496,9 @@ def make_reply(message: str) -> str:
         if any(term in compact for term in ("how does it work", "technology", "backend", "how is it built")):
             return (
                 "Bendigo AI has a browser-based workspace hosted on GitHub Pages and a Python FastAPI backend hosted "
-                "on Render. The backend provides API routes for chat and other workspace features, and the project has "
-                "a PostgreSQL database configured in Render. The database connection and a full language-model "
-                "connection still require verification."
+                "on Render. The backend provides API routes for chat and other workspace features, and it includes PostgreSQL support. "
+                "However, a database has not yet been connected or verified in Render. A full language-model "
+                "connection also still needs to be configured and tested."
             )
         if any(term in compact for term in ("benefits", "who is it for", "target users", "who can use")):
             return (
@@ -517,7 +516,6 @@ def make_reply(message: str) -> str:
 
     if compact in {"hello", "hi", "hey", "hello bendigo ai", "good morning", "good afternoon"}:
         return "Hello! I'm Bendigo AI. I can help with beginner programming, project planning, and troubleshooting. Ask a specific question and I'll explain it step by step."
-
     if compact in {"help", "what can you do", "what can you do?", "how can you help me?"}:
         return (
             "I can explain common HTML, CSS, JavaScript, and Python concepts; give small examples; "
@@ -777,8 +775,7 @@ async def api_test():
         "services": {
             "fastapi": True,
             "chat": True,
-            "streaming": True,
-            "webSearch": True,
+            "streaming": True,            "webSearch": True,
             "codeGeneration": True,
             "githubRead": True,
             "githubWrite": bool(GITHUB_TOKEN),
@@ -1098,265 +1095,3 @@ async def run_python(request: PythonRunRequest):
         runner = SafePythonRunner()
         output = runner.run(request.code)
         return {"success": True, "output": output, "steps": runner.steps, "runner": "restricted-learning-interpreter"}
-    except (SyntaxError, ValueError, TypeError, ArithmeticError, IndexError, KeyError) as exc:
-        if isinstance(exc, SyntaxError):
-            message = "Syntax error on line " + str(exc.lineno or "?") + ": " + (exc.msg or "invalid syntax")
-        else:
-            message = str(exc) or "The code could not be run."
-        return {"success": False, "output": message, "runner": "restricted-learning-interpreter"}
-
-
-@app.post("/api/code")
-async def code(request: CodeRequest):
-    language = request.language.strip()
-    prompt = request.prompt.strip()
-    generated_code = None
-    model_name = "bendigo-template-engine"
-
-    if ai_configured():
-        code_request = (
-            f"Generate working {language} code for this request:\n{prompt}\n\n"
-            "Return only the code, without Markdown fences or a long explanation. "
-            "Use safe, non-destructive defaults and include brief comments where useful."
-        )
-        try:
-            generated_code = ai_model_reply(code_request, [])
-            if generated_code:
-                generated_code = generated_code.strip()
-                generated_code = re.sub(r"^\s*```[A-Za-z0-9_+-]*\s*\n", "", generated_code)
-                generated_code = re.sub(r"\n```\s*$", "", generated_code).strip()
-                model_name = OLLAMA_MODEL if ollama_configured() else AI_MODEL
-        except Exception:
-            generated_code = None
-
-    used_model = bool(generated_code)
-    return {
-        "success": True,
-        "language": language,
-        "prompt": prompt,
-        "code": generated_code or code_template(language, prompt),
-        "status": "model_generated" if used_model else "template_fallback",
-        "model": model_name,
-        "modelUsed": used_model,
-        "fallback": not used_model,
-        "notice": (
-            None if used_model else (
-                "The configured AI model could not be reached; a starter template was returned."
-                if ai_configured() else
-                "No AI model is configured; a starter template was returned."
-            )
-        ),
-    }
-
-
-@app.get("/api/github/status")
-async def github_status():
-    connected = github_repository_accessible()
-    return {
-        "connected": connected,
-        "repository": GITHUB_REPO,
-        "branch": "main",
-        "readAccess": connected,
-        "writeEnabled": bool(GITHUB_TOKEN),
-        "writeAccessConfigured": bool(GITHUB_TOKEN),
-    }
-
-
-@app.post("/api/github/branch")
-async def github_branch(request: GithubBranchRequest):
-    branch = request.branch.strip()
-    if not re.fullmatch(r"[A-Za-z0-9._/-]{1,80}", branch) or branch in {"main", "master"}:
-        return {"success": False, "error": "Choose a valid non-default branch name."}
-    try:
-        main_ref = github_request("GET", f"/repos/{GITHUB_REPO}/git/ref/heads/main")
-        github_request(
-            "POST",
-            f"/repos/{GITHUB_REPO}/git/refs",
-            {"ref": "refs/heads/" + branch, "sha": main_ref["object"]["sha"]},
-        )
-        return {"success": True, "branch": branch}
-    except Exception as exc:
-        return github_write_error(exc)
-
-
-@app.post("/api/github/commit")
-async def github_commit(request: GithubCommitRequest):
-    branch = request.branch.strip()
-    message = request.message.strip()
-    files = {path.strip(): content for path, content in request.files.items() if path.strip()}
-
-    if not branch or not message or not files:
-        return {"success": False, "error": "Branch, commit message, and at least one file are required."}
-
-    if any(not re.fullmatch(r"[A-Za-z0-9._/@+ -]{1,240}", path) for path in files):
-        return {"success": False, "error": "One or more file paths are invalid."}
-
-    try:
-        ref = github_request("GET", f"/repos/{GITHUB_REPO}/git/ref/heads/{quote(branch, safe='')}")
-        parent_sha = ref["object"]["sha"]
-        parent = github_request("GET", f"/repos/{GITHUB_REPO}/git/commits/{parent_sha}")
-
-        tree_items = []
-        for path, content in files.items():
-            if len(content.encode("utf-8")) > 1_000_000:
-                return {"success": False, "error": f"{path} is too large for this operation."}
-            blob = github_request(
-                "POST",
-                f"/repos/{GITHUB_REPO}/git/blobs",
-                {"content": content, "encoding": "utf-8"},
-            )
-            tree_items.append({"path": path, "mode": "100644", "type": "blob", "sha": blob["sha"]})
-
-        tree = github_request(
-            "POST",
-            f"/repos/{GITHUB_REPO}/git/trees",
-            {"base_tree": parent["tree"]["sha"], "tree": tree_items},
-        )
-        commit = github_request(
-            "POST",
-            f"/repos/{GITHUB_REPO}/git/commits",
-            {"message": message, "tree": tree["sha"], "parents": [parent_sha]},
-        )
-        github_request(
-            "PATCH",
-            f"/repos/{GITHUB_REPO}/git/refs/heads/{quote(branch, safe='')}",
-            {"sha": commit["sha"], "force": False},
-        )
-        return {"success": True, "branch": branch, "commit": commit["sha"], "files": list(files.keys())}
-    except Exception as exc:
-        return github_write_error(exc)
-
-
-@app.post("/api/github/pr")
-async def github_pr(request: GithubPullRequestRequest):
-    branch = request.branch.strip()
-    title = request.title.strip()
-    if not branch or not title:
-        return {"success": False, "error": "Branch and pull request title are required."}
-    try:
-        pr = github_request(
-            "POST",
-            f"/repos/{GITHUB_REPO}/pulls",
-            {"title": title, "head": branch, "base": "main", "body": request.body.strip()},
-        )
-        return {"success": True, "number": pr.get("number"), "url": pr.get("html_url"), "title": pr.get("title")}
-    except Exception as exc:
-        return github_write_error(exc)
-
-
-@app.get("/api/github/files")
-async def github_files():
-    url = f"https://api.github.com/repos/{GITHUB_REPO}/contents"
-    request = Request(url, headers={"User-Agent": "Bendigo-AI", "Accept": "application/vnd.github+json"})
-    try:
-        with urlopen(request, timeout=10) as response:
-            data = json.loads(response.read().decode("utf-8"))
-        files = [
-            {"name": item.get("name"), "type": item.get("type"), "url": item.get("html_url")}
-            for item in data
-        ]
-        return {"success": True, "repository": GITHUB_REPO, "files": files}
-    except Exception as exc:
-        return {"success": False, "error": "GitHub repository could not be read.", "details": str(exc)[:500]}
-
-
-@app.get("/api/search")
-async def search(
-    q: str = Query(min_length=1, max_length=500),
-    limit: int = Query(default=10, ge=1, le=15),
-    region: str = Query(default="gh-en", pattern=r"^[a-zA-Z-]{2,12}$"),
-    safe_search: str = Query(default="strict", pattern=r"^(strict|moderate|off)$"),
-):
-    """Search the public web through DuckDuckGo HTML results (no API key required)."""
-    query = re.sub(r"\s+", " ", q).strip()
-    if not query:
-        raise HTTPException(status_code=422, detail="Search query cannot be blank.")
-
-    # DuckDuckGo's HTML endpoint accepts region and Safe Search settings.
-    safe_codes = {"strict": "1", "moderate": "-1", "off": "-2"}
-    # Direct unit tests call this endpoint function without FastAPI resolving Query defaults.
-    safe_value = safe_search if isinstance(safe_search, str) else "strict"
-    region_value = region if isinstance(region, str) else "gh-en"
-    limit_value = limit if isinstance(limit, int) and not isinstance(limit, bool) else 10
-    params = urlencode({"q": query, "kl": region_value, "kp": safe_codes.get(safe_value, "1")})
-    url = "https://html.duckduckgo.com/html/?" + params
-    request = Request(url, headers={
-        "User-Agent": "Mozilla/5.0 (compatible; BendigoAI/1.0; +https://github.com/benedictofori-lgtm/Bendigo-website)",
-        "Accept": "text/html,application/xhtml+xml",
-        "Accept-Language": "en-US,en;q=0.8",
-    })
-
-    try:
-        with urlopen(request, timeout=10) as response:
-            status = getattr(response, "status", 200)
-            if status < 200 or status >= 300:
-                raise RuntimeError("Search provider returned an unsuccessful response.")
-            html = response.read(1_500_001).decode("utf-8", errors="ignore")
-
-        if not html.strip():
-            raise RuntimeError("Search provider returned an empty response.")
-
-        results = []
-        # Parse anchors independent of the order of HTML attributes.
-        for match in re.finditer(r"<a\b([^>]*)>(.*?)</a\s*>", html, re.IGNORECASE | re.DOTALL):
-            attrs, inner = match.group(1), match.group(2)
-            class_match = re.search(r"""\bclass\s*=\s*["']([^"']*)["']""", attrs, re.IGNORECASE)
-            if not class_match or "result__a" not in class_match.group(1).split():
-                continue
-            href_match = re.search(r"""\bhref\s*=\s*["']([^"']+)["']""", attrs, re.IGNORECASE)
-            if not href_match:
-                continue
-            result_url = unescape(href_match.group(1)).strip()
-            title = clean_html(inner)
-            if result_url.startswith("//"):
-                result_url = "https:" + result_url
-            parsed_url = urlparse(result_url)
-            if parsed_url.netloc.lower().endswith("duckduckgo.com") and parsed_url.path.startswith("/l/"):
-                destination = parse_qs(parsed_url.query).get("uddg", [""])[0]
-                result_url = destination if destination else ""
-                parsed_url = urlparse(result_url)
-            if parsed_url.scheme not in {"http", "https"} or not parsed_url.netloc or not title:
-                continue
-            if parsed_url.username or parsed_url.password:
-                continue
-
-            following_html = html[match.end():match.end() + 2500]
-            snippet_match = re.search(
-                r"""class\s*=\s*["'][^"']*\bresult__snippet\b[^"']*["'][^>]*>(.*?)</(?:a|div|td)\s*>""",
-                following_html,
-                re.IGNORECASE | re.DOTALL,
-            )
-            snippet = clean_html(snippet_match.group(1))[:700] if snippet_match else ""
-            host = parsed_url.netloc.lower()
-            if host.startswith("www."):
-                host = host[4:]
-            item = {"title": title[:300], "url": result_url, "snippet": snippet, "domain": host}
-            if not any(existing["url"] == result_url for existing in results):
-                results.append(item)
-            if len(results) >= limit_value:
-                break
-
-        return {
-            "success": True,
-            "query": query,
-            "results": results,
-            "resultCount": len(results),
-            "limit": limit_value,
-            "region": region_value,
-            "safeSearch": safe_value,
-            "provider": "DuckDuckGo",
-            "notice": None if results else "No usable search results were found. Try different keywords or change the Safe Search setting.",
-            "timestamp": now_iso(),
-        }
-    except HTTPException:
-        raise
-    except Exception:
-        return {
-            "success": False,
-            "query": query,
-            "results": [],
-            "resultCount": 0,
-            "error": "Web search is temporarily unavailable. Please try again in a moment.",
-            "provider": "DuckDuckGo",
-            "timestamp": now_iso(),
-        }
