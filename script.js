@@ -8,6 +8,9 @@ const apiUrl = (path) => BACKEND_URL + path;
 // Optional in-browser inference. It uses the visitor's compatible device, not a provider API key.
 let localAIEngine = null;
 let localAIInitializing = false;
+let localOllamaModel = null;
+let localOllamaConnecting = false;
+const LOCAL_OLLAMA_URL = "http://127.0.0.1:11434";
 
 const chat = $("chat");
 const input = $("userInput");
@@ -61,6 +64,47 @@ function updateAIChatStatus(modelUsed, notice, modelName) {
       : (notice || "Latest chat used the built-in fallback; no model answer was generated");
   }
 }
+
+async function connectLocalOllama() {
+  const button = $("connectOllamaButton");
+  const status = $("ollamaStatus");
+  if (!button || !status || localOllamaConnecting) return;
+
+  localOllamaConnecting = true;
+  button.disabled = true;
+  button.textContent = "Connecting…";
+  status.textContent = "Checking Ollama on this computer…";
+
+  try {
+    const response = await fetch(LOCAL_OLLAMA_URL + "/api/tags", {
+      method: "GET",
+      mode: "cors",
+      cache: "no-store",
+      signal: AbortSignal.timeout(8000)
+    });
+    if (!response.ok) throw new Error("Ollama returned HTTP " + response.status + ".");
+    const data = await response.json();
+    const models = Array.isArray(data.models) ? data.models : [];
+    if (!models.length) throw new Error("Ollama is running, but no local models are installed.");
+
+    const selected = models.find(item => item.name === "qwen2.5:3b")
+      || models.find(item => String(item.name || "").startsWith("qwen2.5:3b"))
+      || models[0];
+    localOllamaModel = String(selected.name);
+    status.textContent = "Connected: " + localOllamaModel + " · Replies run on this computer.";
+    button.textContent = "Local AI connected";
+    updateAIChatStatus(true, null, localOllamaModel);
+  } catch (error) {
+    localOllamaModel = null;
+    button.textContent = "Connect free local AI";
+    status.textContent = "Not connected. Start Ollama and allow only " + location.origin + " in OLLAMA_ORIGINS. " + (error?.message || "");
+  } finally {
+    localOllamaConnecting = false;
+    button.disabled = false;
+  }
+}
+
+$("connectOllamaButton")?.addEventListener("click", connectLocalOllama);
 
 async function performWebSearch(query, options = {}) {
   const params = new URLSearchParams({
@@ -209,7 +253,51 @@ function getEducationalImageQuery(message) {
 async function requestChatReply(message, history) {
   const payload = {message, sessionId, history};
 
-  // Prefer the local model only after the user explicitly enables and finishes loading it.
+  // Ollama is contacted only at loopback on this same computer; it is never exposed through Render.
+  if (localOllamaModel) {
+    try {
+      const localHistory = (history || []).slice(-12).filter(item =>
+        item && ["user", "assistant"].includes(item.role) && typeof item.content === "string"
+      );
+      if (localHistory.length && localHistory[localHistory.length - 1].role === "user"
+          && localHistory[localHistory.length - 1].content.trim() === message.trim()) {
+        localHistory.pop();
+      }
+      const localResponse = await fetch(LOCAL_OLLAMA_URL + "/api/chat", {
+        method: "POST",
+        mode: "cors",
+        headers: {"Content-Type": "application/json", "Accept": "application/json"},
+        signal: AbortSignal.timeout(150000),
+        body: JSON.stringify({
+          model: localOllamaModel,
+          messages: [
+            {role: "system", content: "You are Bendigo AI, a general-purpose assistant. Help with everyday questions, learning, explanations, writing, mathematics, history, geography, technology, research, planning, and coding. Answer the user's actual question clearly, use examples when helpful, and state uncertainty rather than inventing facts. For current events, tell the user when live sources are needed. Never claim to have searched the web unless search results are supplied."},
+            ...localHistory,
+            {role: "user", content: message}
+          ],
+          stream: false,
+          options: {temperature: 0.6}
+        })
+      });
+      if (!localResponse.ok) throw new Error("Local model returned HTTP " + localResponse.status + ".");
+      const localData = await localResponse.json();
+      const localText = localData.message?.content?.trim();
+      if (!localText) throw new Error("The local model returned an empty answer.");
+      addMessage(localText, "ai");
+      updateAIChatStatus(true, null, localOllamaModel + " (on this computer)");
+      return;
+    } catch (error) {
+      console.warn("Local Ollama request failed; trying the hosted backend:", error);
+      localOllamaModel = null;
+      const status = $("ollamaStatus");
+      const button = $("connectOllamaButton");
+      if (status) status.textContent = "Local model stopped responding. The hosted backend will be tried instead.";
+      if (button) button.textContent = "Reconnect local AI";
+      addMessage("The local model could not answer this message. I'll try the hosted Bendigo backend; if no cloud model is configured, its answer may be limited.", "notice");
+    }
+  }
+
+  // Prefer the local browser model only after the user explicitly enables and finishes loading it.
   if (localAIEngine) {
     const localMessages = [{role: "system", content: "You are Bendigo AI, a helpful general-purpose assistant. Answer directly and accurately. Explain reasoning clearly, give practical examples, and provide runnable code when useful. If uncertain, say so."}];
     for (const item of (history || []).slice(-12)) {
