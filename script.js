@@ -187,7 +187,7 @@ function addEducationalImages(query, images) {
 function getEducationalImageQuery(message) {
   const text = String(message || "").trim();
   if (!text) return null;
-  const explicit = text.match(/\b(?:picture|pictures|image|images|diagram|draw|show me)\\s+(?:of|for|about)?\\s*(?:a|an|the)?\\s*(.+)$/i);
+  const explicit = text.match(/\b(?:picture|pictures|image|images|diagram|draw|show me)\s+(?:of|for|about)?\s*(?:a|an|the)?\s*(.+)$/i);
   if (explicit) return explicit[1].replace(/[?.!]+$/, "").trim();
   const definition = text.match(/^what is (?:a|an|the)?\\s*(.+?)(?:\\s+in (?:science|biology|geography|physics))?\\??$/i);
   if (definition) return definition[1].trim() + " educational diagram";
