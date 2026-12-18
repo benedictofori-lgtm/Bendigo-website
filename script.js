@@ -1106,20 +1106,22 @@ async function checkSystemHealth() {
       if (!aiStatus || !aiStatus.configured) {
         ai.textContent = "FALLBACK";
       } else if (aiStatus.connectionStatus === "ready") {
-        ai.textContent = "READY";
+        ai.textContent = "ENDPOINT";
+      } else if (aiStatus.connectionStatus === "configured_not_verified") {
+        ai.textContent = "UNTESTED";
       } else {
-        ai.textContent = "CHECK";
+        ai.textContent = "UNAVAILABLE";
       }
     }
     if (aiSub) {
       if (!aiStatus || !aiStatus.configured) {
-        aiSub.textContent = "Built-in replies only; model not configured";
+        aiSub.textContent = "No language model configured; built-in replies only";
       } else if (aiStatus.connectionStatus === "ready") {
-        aiSub.textContent = "Model endpoint reachable: " + (aiStatus.model || "configured model");
+        aiSub.textContent = "Provider reachable (" + (aiStatus.model || "model") + "); a real chat answer still needs testing";
       } else if (aiStatus.connectionStatus === "configured_not_verified") {
-        aiSub.textContent = "Model configured; generation not yet verified";
+        aiSub.textContent = "Provider settings found; connection and answer generation not yet verified";
       } else {
-        aiSub.textContent = "Model endpoint unavailable or model missing";
+        aiSub.textContent = "Provider configured but unavailable, or selected model is missing";
       }
     }
 
@@ -1149,8 +1151,8 @@ async function checkSystemHealth() {
         : (dbStatus.persistent ? "Persistent PostgreSQL storage" : "Database configured but unavailable");
     }
   } catch (error) {
-    if (ai) ai.textContent = "OFFLINE";
-    if (aiSub) aiSub.textContent = "Unable to check backend status";
+    if (ai) ai.textContent = "UNKNOWN";
+    if (aiSub) aiSub.textContent = "Backend check failed; AI availability is unknown";
     if (github) github.textContent = "UNKNOWN";
     if (githubSub) githubSub.textContent = "Status check failed";
     console.error("Bendigo AI system health check:", error);
