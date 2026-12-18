@@ -530,8 +530,8 @@ def make_reply(message: str) -> str:
             "Photosynthesis is the process plants use to make their own food. "
             "The leaves take in carbon dioxide from the air, and the roots absorb water from the soil. "
             "Chlorophyll, the green pigment in leaves, captures energy from sunlight. "
-            "Using this energy, the plant makes glucose (a type of sugar) and releases oxygen into the air.\\n\\n"
-            "In simple form: carbon dioxide + water + light energy -> glucose + oxygen.\\n\\n"
+            "Using this energy, the plant makes glucose (a type of sugar) and releases oxygen into the air.\n\n"
+            "In simple form: carbon dioxide + water + light energy -> glucose + oxygen.\n\n"
             "Photosynthesis is important because it provides food for plants and releases much of the oxygen "
             "that living things need. This is a built-in educational explanation, not a response from a connected AI model."
         )
